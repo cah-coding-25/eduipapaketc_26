@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="id">
+ <head><script src="/_sdk/telemetry_sdk.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Physics Adventure: Save The Satellite</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@300;400;500;600;700;900&amp;family=Orbitron:wght@400;700;900&amp;display=swap" rel="stylesheet">
+  <style>
+    :root { --navy:#0a1628; --dark-blue:#0f2137; --cyan:#00e5ff; --orange:#ff6b35; --glass:rgba(15,33,55,0.7); --glass-border:rgba(0,229,255,0.2); }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Fira Sans',sans-serif; overflow:hidden; background:var(--navy); }
+    .font-orbitron { font-family:'Orbitron',sans-serif; }
+    .glass { background:var(--glass); backdrop-filter:blur(12px); border:1px solid var(--glass-border); }
+    .glow-cyan { text-shadow:0 0 10px var(--cyan),0 0 30px rgba(0,229,255,0.3); }
+    .btn-primary { background:linear-gradient(135deg,var(--cyan),#0088cc); color:#000; font-weight:700; border:none; border-radius:8px; padding:12px 32px; cursor:pointer; transition:all 0.3s; min-height:44px; }
+    .btn-primary:hover { transform:scale(1.05); box-shadow:0 0 20px rgba(0,229,255,0.5); }
+    .btn-secondary { background:linear-gradient(135deg,var(--orange),#cc4400); color:#fff; font-weight:700; border:none; border-radius:8px; padding:10px 24px; cursor:pointer; transition:all 0.3s; min-height:44px; }
+    .btn-secondary:hover { transform:scale(1.05); box-shadow:0 0 20px rgba(255,107,53,0.5); }
+    .progress-bar { height:8px; background:rgba(0,229,255,0.1); border-radius:4px; overflow:hidden; }
+    .progress-fill { height:100%; background:linear-gradient(90deg,var(--cyan),var(--orange)); border-radius:4px; transition:width 0.5s; }
+    .tab-btn { padding:10px 16px; border-radius:6px; cursor:pointer; transition:all 0.2s; background:transparent; border:1px solid transparent; color:#aaa; font-size:14px; min-height:44px; }
+    .tab-btn.active { background:rgba(0,229,255,0.15); border-color:var(--cyan); color:var(--cyan); }
+    .tab-btn:hover { color:var(--cyan); }
+    .quiz-option { background:rgba(0,229,255,0.05); border:1px solid rgba(0,229,255,0.2); border-radius:8px; padding:14px 16px; cursor:pointer; transition:all 0.2s; color:#ccc; min-height:44px; }
+    .quiz-option:hover { border-color:var(--cyan); background:rgba(0,229,255,0.1); }
+    .quiz-option.correct { border-color:#22c55e; background:rgba(34,197,94,0.15); color:#22c55e; }
+    .quiz-option.wrong { border-color:#ef4444; background:rgba(239,68,68,0.15); color:#ef4444; }
+    .slider-container input[type="range"] { -webkit-appearance:none; width:100%; height:8px; background:rgba(0,229,255,0.2); border-radius:4px; outline:none; }
+    .slider-container input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; width:24px; height:24px; background:var(--cyan); border-radius:50%; cursor:pointer; }
+    .level-node { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; cursor:pointer; transition:all 0.3s; font-size:16px; }
+    .level-node.locked { background:#1a2a3a; color:#555; cursor:not-allowed; }
+    .level-node.unlocked { background:linear-gradient(135deg,var(--cyan),#0088cc); color:#000; }
+    .level-node.completed { background:linear-gradient(135deg,#22c55e,#16a34a); color:#fff; }
+    .level-node.current { background:linear-gradient(135deg,var(--orange),#cc4400); color:#fff; animation:pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,107,53,0.4);}50%{box-shadow:0 0 0 10px rgba(255,107,53,0);} }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);} }
+    .fade-in { animation:fadeIn 0.4s ease; }
+    @keyframes float { 0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);} }
+    .float-anim { animation:float 3s ease-in-out infinite; }
+    .particle-canvas { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+    .screen { display:none; width:100%; height:calc(100 * min(var(--vh,1vh),1vh)); position:relative; z-index:1; }
+    .screen.active { display:flex; }
+    .sim-canvas { background:rgba(0,0,0,0.3); border-radius:8px; border:1px solid var(--glass-border); width:100%; max-width:100%; }
+    @media(max-width:768px) {
+      .sim-controls { flex-direction:column !important; }
+      .sim-panel { width:100% !important; min-width:0 !important; }
+    }
+  </style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="/_sdk/resizing_sdk.js" type="text/javascript"></script>
+ </head>
+ <body data-template-id="__page-root" class="w-full">
+  <canvas id="particles" class="particle-canvas"></canvas><!-- TITLE SCREEN -->
+  <div id="screen-title" class="screen active flex-col items-center justify-center gap-6 p-4">
+   <div class="float-anim">
+    <img data-template-id="satellite-img" class="canva-image w-40 h-40 md:w-48 md:h-48 object-contain rounded-full" loading="lazy">
+   </div>
+   <h1 data-template-id="game-title" class="canva-text font-orbitron text-3xl md:text-5xl text-center glow-cyan"></h1>
+   <p data-template-id="game-subtitle" class="canva-text text-center text-base md:text-lg max-w-lg opacity-80 px-4"></p><button id="btn-start" class="btn-primary text-lg" onclick="startGame()">MULAI MISI</button>
+   <p data-template-id="game-target" class="canva-text text-xs opacity-50 mt-4 text-center"></p>
+   <p data-template-id="credit-line" class="canva-text text-xs opacity-40 mt-2 text-center"></p>
+  </div><!-- MAP SCREEN -->
+  <div id="screen-map" class="screen flex-col">
+   <header class="glass px-4 md:px-6 py-3 flex items-center justify-between w-full flex-wrap gap-2"><span data-template-id="hud-title" class="canva-text font-orbitron text-xs md:text-sm glow-cyan"></span>
+    <div class="flex items-center gap-3 flex-wrap">
+     <div class="flex items-center gap-1">
+      <i data-lucide="zap" style="width:14px;height:14px;color:var(--orange)"></i><span id="hud-xp" class="text-sm text-orange-400 font-bold">0 XP</span>
+     </div>
+     <div class="flex items-center gap-1">
+      <i data-lucide="layers" style="width:14px;height:14px;color:var(--cyan)"></i><span id="hud-level" class="text-sm text-cyan-400">Level 1</span>
+     </div>
+     <div class="progress-bar w-24 md:w-32">
+      <div id="hud-progress" class="progress-fill" style="width:0%"></div>
+     </div>
+    </div><button class="text-white opacity-70 hover:opacity-100 p-2" onclick="showTitle()"><i data-lucide="home" style="width:20px;height:20px"></i></button>
+   </header>
+   <div class="flex-1 flex flex-col items-center justify-center gap-4 p-4 md:p-6">
+    <h2 data-template-id="map-heading" class="canva-text font-orbitron text-lg md:text-xl glow-cyan"></h2>
+    <p data-template-id="map-story" class="canva-text text-center text-sm max-w-2xl opacity-70 px-2"></p>
+    <div class="flex items-center gap-2 md:gap-3 flex-wrap justify-center mt-4" id="level-nodes"></div>
+   </div>
+  </div><!-- LEVEL SCREEN -->
+  <div id="screen-level" class="screen flex-col">
+   <header class="glass px-4 md:px-6 py-3 flex items-center justify-between w-full"><button class="text-cyan-400 flex items-center gap-1 text-sm p-2" onclick="showMap()"><i data-lucide="arrow-left" style="width:16px;height:16px"></i> Peta</button> <span id="level-title" class="font-orbitron text-xs md:text-sm text-cyan-400 truncate max-w-[40%] text-center"></span>
+    <div class="flex items-center gap-1">
+     <i data-lucide="zap" style="width:14px;height:14px;color:var(--orange)"></i><span id="level-xp" class="text-sm text-orange-400 font-bold">0 XP</span>
+    </div>
+   </header>
+   <div class="flex gap-2 px-4 md:px-6 py-3 overflow-x-auto" id="level-tabs"></div>
+   <div class="flex-1 overflow-y-auto px-4 md:px-6 pb-6" id="level-content"></div>
+  </div><!-- CERTIFICATE SCREEN -->
+  <div id="screen-cert" class="screen flex-col items-center justify-center gap-6 p-4 md:p-8">
+   <div class="glass rounded-2xl p-6 md:p-8 max-w-2xl w-full text-center"><img data-template-id="cert-bg" class="canva-image w-full h-24 md:h-32 object-cover rounded-lg mb-4 opacity-50" loading="lazy">
+    <h2 data-template-id="cert-title" class="canva-text font-orbitron text-xl md:text-2xl glow-cyan mb-2"></h2>
+    <p data-template-id="cert-subtitle" class="canva-text text-sm opacity-70 mb-4"></p>
+    <div id="cert-name" class="text-2xl md:text-3xl font-bold text-white my-4"></div>
+    <div id="cert-stats" class="grid grid-cols-2 gap-3 text-sm my-4"></div>
+    <p data-template-id="cert-congrats" class="canva-text text-orange-400 text-sm mt-4"></p><button class="btn-primary mt-6" onclick="showMap()">Kembali ke Peta</button>
+   </div>
+  </div>
+  <script src="/_sdk/editing_sdk.js"></script>
+  <script>
+  let state={playerName:'Peneliti Muda',currentLevel:1,totalXp:0,scores:[0,0,0,0,0,0,0,0],stars:[0,0,0,0,0,0,0,0],completed:false};
+  const G_EARTH=9.807;
+
+  const LEVELS=[
+    {id:1,name:'Gerak Lurus Beraturan (GLB)',icon:'→'},
+    {id:2,name:'Gerak Lurus Berubah Beraturan (GLBB)',icon:'↗'},
+    {id:3,name:'Gerak Parabola',icon:'⤴'},
+    {id:4,name:'Momentum & Impuls',icon:'💥'},
+    {id:5,name:'Energi & Usaha',icon:'⚡'},
+    {id:6,name:'Gelombang',icon:'〰'},
+    {id:7,name:'Listrik Dinamis',icon:'🔌'},
+    {id:8,name:'Boss Level',icon:'🛰'}
+  ];
+
+  const LEVEL_DATA=[
+    {materi:`<h3 class="text-cyan-400 font-bold text-lg mb-3">Gerak Lurus Beraturan (GLB)</h3><p class="text-gray-300 leading-relaxed mb-3">GLB adalah gerak benda pada lintasan lurus dengan <strong class="text-cyan-300">kecepatan tetap (konstan)</strong>. Percepatan = 0, sehingga resultan gaya pada benda = 0 (Hukum Newton I).</p><div class="p-4 rounded-lg bg-[rgba(0,229,255,0.05)] border border-[rgba(0,229,255,0.2)]"><p class="text-cyan-300 font-mono text-center text-xl">s = v × t</p><p class="text-gray-400 text-sm text-center mt-2">s = perpindahan (m), v = kecepatan (m/s), t = waktu (s)</p></div><div class="mt-3 text-gray-400 text-sm"><p><strong>Contoh nyata:</strong> Cahaya merambat di vakum (3×10⁸ m/s), satelit di orbit lingkaran stabil, kereta Shinkansen di trek lurus.</p></div>`,simulasi:'glb',quiz:[{q:'Satelit ISS mengorbit Bumi dengan kecepatan ~7660 m/s. Berapa jarak yang ditempuh dalam 1 menit?',o:['459.600 m','766.000 m','76.600 m','7.660 m'],a:0},{q:'Grafik posisi terhadap waktu (s-t) pada GLB berbentuk...',o:['Parabola','Garis lurus dengan kemiringan = v','Garis horizontal','Eksponensial'],a:1},{q:'Cahaya menempuh jarak Matahari-Bumi (1.496×10⁸ km) dalam waktu sekitar...',o:['8 menit 20 detik','1 detik','1 jam','24 jam'],a:0}],kesimpulan:'GLB terjadi saat ΣF = 0 (Hukum Newton I). Benda mempertahankan kecepatan konstan. Pada grafik s-t, kemiringan = kecepatan. Pada grafik v-t, garis horizontal.'},
+    {materi:`<h3 class="text-cyan-400 font-bold text-lg mb-3">Gerak Lurus Berubah Beraturan (GLBB)</h3><p class="text-gray-300 leading-relaxed mb-3">GLBB terjadi saat benda mengalami <strong class="text-cyan-300">percepatan konstan</strong>. Kecepatan berubah secara linear terhadap waktu.</p><div class="p-4 rounded-lg bg-[rgba(0,229,255,0.05)] border border-[rgba(0,229,255,0.2)] space-y-1"><p class="text-cyan-300 font-mono text-center">v = v₀ + at</p><p class="text-cyan-300 font-mono text-center">s = v₀t + ½at²</p><p class="text-cyan-300 font-mono text-center">v² = v₀² + 2as</p></div><div class="mt-3 text-gray-400 text-sm"><p><strong>Data nyata:</strong> g di permukaan Bumi = 9,807 m/s². Di Bulan = 1,62 m/s². Di Mars = 3,72 m/s².</p></div>`,simulasi:'glbb',quiz:[{q:'Benda jatuh bebas dari menara 44,1 m (g=9,8 m/s²). Waktu sampai tanah?',o:['2 s','3 s','4 s','5 s'],a:1},{q:'Mobil melaju 72 km/h (20 m/s) lalu direm hingga berhenti dalam 4 s. Jarak pengereman?',o:['40 m','80 m','20 m','60 m'],a:0},{q:'Pada GLBB, grafik v-t berbentuk garis lurus. Luas di bawah grafik v-t menyatakan...',o:['Percepatan','Perpindahan','Gaya','Energi'],a:1}],kesimpulan:'GLBB terjadi saat ΣF ≠ 0 dan konstan. Jatuh bebas adalah GLBB dengan a = g = 9,807 m/s² (ke bawah). Luas daerah di bawah grafik v-t = perpindahan.'},
+    {materi:`<h3 class="text-cyan-400 font-bold text-lg mb-3">Gerak Parabola (Proyektil)</h3><p class="text-gray-300 leading-relaxed mb-3">Perpaduan GLB (horizontal, vx = konstan) dan GLBB (vertikal, ay = -g). Lintasan berbentuk parabola.</p><div class="p-4 rounded-lg bg-[rgba(0,229,255,0.05)] border border-[rgba(0,229,255,0.2)] space-y-1"><p class="text-cyan-300 font-mono text-center">x = v₀ cos(θ) · t</p><p class="text-cyan-300 font-mono text-center">y = v₀ sin(θ) · t − ½gt²</p><p class="text-cyan-300 font-mono text-center">H_max = v₀² sin²(θ) / (2g)</p><p class="text-cyan-300 font-mono text-center">R = v₀² sin(2θ) / g</p></div><div class="mt-3 text-gray-400 text-sm"><p><strong>Fakta:</strong> Jangkauan maksimum saat θ=45°. Sudut 30° dan 60° menghasilkan jangkauan sama.</p></div>`,simulasi:'parabola',quiz:[{q:'Peluru ditembakkan dengan v₀=100 m/s, θ=30° (g=9,8 m/s²). Jangkauan horizontal?',o:['884 m','510 m','1020 m','442 m'],a:0},{q:'Dua peluru ditembakkan dengan v₀ sama. Peluru A: θ=25°, Peluru B: θ=65°. Perbandingan jangkauan?',o:['A > B','A < B','A = B','Tidak bisa ditentukan'],a:2},{q:'Di puncak lintasan parabola, komponen kecepatan yang bernilai nol adalah...',o:['Horizontal (vx)','Vertikal (vy)','Keduanya','Tidak ada'],a:1}],kesimpulan:'Gerak parabola = GLB horizontal + GLBB vertikal. Tanpa hambatan udara, θ=45° memberikan jangkauan maksimum. Waktu di udara hanya bergantung pada komponen vertikal.'},
+    {materi:`<h3 class="text-cyan-400 font-bold text-lg mb-3">Momentum & Impuls</h3><p class="text-gray-300 leading-relaxed mb-3">Momentum (p) = massa × kecepatan. Impuls (I) = gaya × waktu = perubahan momentum.</p><div class="p-4 rounded-lg bg-[rgba(0,229,255,0.05)] border border-[rgba(0,229,255,0.2)] space-y-1"><p class="text-cyan-300 font-mono text-center text-xl">p = mv</p><p class="text-cyan-300 font-mono text-center">I = FΔt = Δp = mv' − mv</p><p class="text-cyan-300 font-mono text-center">Σp_sebelum = Σp_sesudah (sistem tertutup)</p></div><div class="mt-3 text-gray-400 text-sm"><p><strong>Tumbukan:</strong> Elastis sempurna (Ek kekal), tidak elastis sempurna (benda menyatu), sebagian elastis.</p><p>Koefisien restitusi: e = 1 (elastis), e = 0 (tidak elastis sempurna).</p></div>`,simulasi:'momentum',quiz:[{q:'Bola 0,5 kg bergerak 4 m/s menumbuk bola 0,5 kg diam (tumbukan elastis sempurna). Kecepatan bola pertama setelah tumbukan?',o:['0 m/s','2 m/s','4 m/s','-4 m/s'],a:0},{q:'Truk 10.000 kg (v=2 m/s) menabrak mobil 1.000 kg diam dan menyatu. Kecepatan setelah tumbukan?',o:['1,82 m/s','2 m/s','1 m/s','0,5 m/s'],a:0},{q:'Mengapa airbag mengurangi cedera? Karena airbag...',o:['Mengurangi gaya dengan memperbesar waktu kontak','Mengurangi momentum','Menambah massa','Menghilangkan impuls'],a:0}],kesimpulan:'Hukum kekekalan momentum berlaku pada sistem tertutup (tanpa gaya eksternal). Impuls = perubahan momentum. Memperbesar Δt akan memperkecil gaya rata-rata (prinsip airbag, jaring pengaman).'},
+    {materi:`<h3 class="text-cyan-400 font-bold text-lg mb-3">Energi & Usaha</h3><p class="text-gray-300 leading-relaxed mb-3">Energi kinetik (Ek) dan potensial gravitasi (Ep) saling berkonversi. Energi mekanik kekal jika tidak ada gaya non-konservatif.</p><div class="p-4 rounded-lg bg-[rgba(0,229,255,0.05)] border border-[rgba(0,229,255,0.2)] space-y-1"><p class="text-cyan-300 font-mono text-center">Ek = ½mv²</p><p class="text-cyan-300 font-mono text-center">Ep = mgh</p><p class="text-cyan-300 font-mono text-center">W = F·s·cos(θ)</p><p class="text-cyan-300 font-mono text-center">Em = Ek + Ep = konstan</p></div><div class="mt-3 text-gray-400 text-sm"><p><strong>Contoh:</strong> Roller coaster — di puncak Ep maks, di lembah Ek maks. Kecepatan di dasar = √(2gh).</p></div>`,simulasi:'energi',quiz:[{q:'Benda 2 kg jatuh dari ketinggian 20 m (g=9,8 m/s²). Kecepatan saat menyentuh tanah (tanpa gesekan)?',o:['19,8 m/s','14 m/s','28 m/s','9,8 m/s'],a:0},{q:'Usaha yang dilakukan gaya 50 N pada sudut 60° terhadap perpindahan 10 m adalah...',o:['500 J','250 J','433 J','100 J'],a:1},{q:'Sebuah pegas (k=200 N/m) dimampatkan 0,1 m. Energi potensial pegas?',o:['1 J','2 J','10 J','20 J'],a:0}],kesimpulan:'Energi mekanik (Ek+Ep) kekal dalam sistem konservatif. Usaha total = perubahan Ek (teorema usaha-energi). Daya = usaha/waktu = F·v.'},
+    {materi:`<h3 class="text-cyan-400 font-bold text-lg mb-3">Gelombang</h3><p class="text-gray-300 leading-relaxed mb-3">Gelombang adalah rambatan gangguan (energi) tanpa perpindahan materi. Persamaan gelombang berjalan: y = A sin(ωt − kx).</p><div class="p-4 rounded-lg bg-[rgba(0,229,255,0.05)] border border-[rgba(0,229,255,0.2)] space-y-1"><p class="text-cyan-300 font-mono text-center text-xl">v = λf = λ/T</p><p class="text-cyan-300 font-mono text-center">ω = 2πf, k = 2π/λ</p></div><div class="mt-3 text-gray-400 text-sm"><p><strong>Data nyata:</strong> Bunyi di udara (20°C) ≈ 343 m/s. Cahaya di vakum = 3×10⁸ m/s. Frekuensi pendengaran manusia: 20 Hz – 20.000 Hz.</p></div>`,simulasi:'gelombang',quiz:[{q:'Nada A4 (la) memiliki f=440 Hz. Cepat rambat bunyi di udara 343 m/s. Panjang gelombangnya?',o:['0,78 m','0,44 m','1,28 m','3,43 m'],a:0},{q:'Gelombang elektromagnetik yang digunakan WiFi (f=2,4 GHz, c=3×10⁸ m/s). Panjang gelombang?',o:['0,125 m','1,25 m','0,0125 m','12,5 m'],a:0},{q:'Superposisi dua gelombang dengan frekuensi berdekatan (f₁ dan f₂) menghasilkan...',o:['Gelombang stasioner','Pelayangan (beat)','Difraksi','Polarisasi'],a:1}],kesimpulan:'v = λf adalah hubungan universal gelombang. Gelombang transversal (arah getar ⊥ rambat) dan longitudinal (arah getar ∥ rambat). Intensitas berbanding terbalik dengan kuadrat jarak (hukum kuadrat terbalik).'},
+    {materi:`<h3 class="text-cyan-400 font-bold text-lg mb-3">Listrik Dinamis</h3><p class="text-gray-300 leading-relaxed mb-3">Arus listrik = aliran muatan per waktu. Hukum Ohm: V = IR. Hukum Kirchhoff mengatur simpul dan loop rangkaian.</p><div class="p-4 rounded-lg bg-[rgba(0,229,255,0.05)] border border-[rgba(0,229,255,0.2)] space-y-1"><p class="text-cyan-300 font-mono text-center text-xl">V = I × R</p><p class="text-cyan-300 font-mono text-center">P = VI = I²R = V²/R</p><p class="text-cyan-300 font-mono text-center">Seri: R_total = R₁+R₂+...</p><p class="text-cyan-300 font-mono text-center">Paralel: 1/R_total = 1/R₁+1/R₂+...</p></div><div class="mt-3 text-gray-400 text-sm"><p><strong>Contoh:</strong> Lampu 60W/220V → I = 0,27 A, R = 807 Ω.</p></div>`,simulasi:'listrik',quiz:[{q:'Tiga resistor 6Ω dipasang paralel. Hambatan pengganti?',o:['2 Ω','18 Ω','6 Ω','3 Ω'],a:0},{q:'Baterai 12V, hambatan dalam 1Ω, beban 5Ω. Arus rangkaian?',o:['2 A','2,4 A','1 A','12 A'],a:0},{q:'Setrika 400W digunakan 2 jam. Energi listrik yang dipakai?',o:['800 Wh','0,8 kWh','400 J','2880 kJ'],a:1}],kesimpulan:'Hukum Ohm dan Kirchhoff adalah dasar analisis rangkaian. Daya listrik P = VI. Energi listrik W = P×t. Biaya listrik = kWh × tarif/kWh.'},
+    {materi:`<h3 class="text-orange-400 font-bold text-lg mb-3">🛰 BOSS LEVEL: Selamatkan Satelit!</h3><p class="text-gray-300 leading-relaxed">Satelit LAPAN-A2 Indonesia (massa 68 kg, orbit 650 km) mengalami gangguan. Gabungkan semua konsep fisika untuk menyelamatkannya!</p><div class="mt-3 text-gray-400 text-sm"><p>Kecepatan orbit: v = √(GM/r) ≈ 7.533 m/s pada ketinggian 650 km.</p></div>`,simulasi:'boss',quiz:[{q:'Satelit LAPAN-A2 (68 kg) di orbit 650 km dengan v=7533 m/s. Momentum orbitalnya?',o:['512.244 kg·m/s','753.300 kg·m/s','7.533 kg·m/s','68.000 kg·m/s'],a:0},{q:'Roket pendorong memberikan gaya 500 N selama 20 s untuk koreksi orbit. Perubahan kecepatan satelit (68 kg)?',o:['147 m/s','10.000 m/s','7,35 m/s','500 m/s'],a:0},{q:'Antena satelit memancarkan sinyal 2,2 GHz (c=3×10⁸ m/s). Panjang gelombang?',o:['0,136 m','1,36 m','0,0136 m','13,6 m'],a:0},{q:'Panel surya satelit menghasilkan 28V dan 3A. Daya yang dihasilkan?',o:['84 W','31 W','9,3 W','840 W'],a:0},{q:'Satelit perlu dinaikkan 50 km (g≈8,7 m/s² di orbit). Energi minimum yang diperlukan (68 kg)?',o:['29.580.000 J','29.580 J','4.350.000 J','295.800 J'],a:0}],kesimpulan:'Selamat! Kamu berhasil menyelamatkan satelit LAPAN-A2 menggunakan konsep GLB, GLBB, parabola, momentum, energi, gelombang, dan listrik!'}
+  ];
+
+  // Particles
+  const pCanvas=document.getElementById('particles');
+  const pCtx=pCanvas.getContext('2d');
+  let particles=[];
+  function resizeParticles(){pCanvas.width=window.innerWidth;pCanvas.height=window.innerHeight;}
+  resizeParticles();window.addEventListener('resize',resizeParticles);
+  for(let i=0;i<50;i++){particles.push({x:Math.random()*window.innerWidth,y:Math.random()*window.innerHeight,r:Math.random()*1.5+0.5,dx:(Math.random()-0.5)*0.3,dy:(Math.random()-0.5)*0.3,a:Math.random()*0.4+0.2});}
+  function animateParticles(){pCtx.clearRect(0,0,pCanvas.width,pCanvas.height);particles.forEach(p=>{p.x+=p.dx;p.y+=p.dy;if(p.x<0)p.x=pCanvas.width;if(p.x>pCanvas.width)p.x=0;if(p.y<0)p.y=pCanvas.height;if(p.y>pCanvas.height)p.y=0;pCtx.beginPath();pCtx.arc(p.x,p.y,p.r,0,Math.PI*2);pCtx.fillStyle=`rgba(0,229,255,${p.a})`;pCtx.fill();});requestAnimationFrame(animateParticles);}
+  animateParticles();
+
+  function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+  function showTitle(){showScreen('screen-title');}
+  function showMap(){showScreen('screen-map');renderMap();}
+  function startGame(){showMap();}
+
+  function updateHUD(){
+    document.getElementById('hud-xp').textContent=state.totalXp+' XP';
+    document.getElementById('hud-level').textContent='Level '+state.currentLevel;
+    document.getElementById('hud-progress').style.width=((state.currentLevel-1)/8*100)+'%';
+  }
+
+  function renderMap(){
+    updateHUD();
+    const c=document.getElementById('level-nodes');c.innerHTML='';
+    LEVELS.forEach((lvl,i)=>{
+      const n=document.createElement('button');
+      let cls='level-node ';
+      if(i+1<state.currentLevel)cls+='completed';
+      else if(i+1===state.currentLevel)cls+='current';
+      else if(i+1===state.currentLevel+1&&state.scores[state.currentLevel-1]>0)cls+='unlocked';
+      else if(i+1>state.currentLevel)cls+='locked';
+      else cls+='unlocked';
+      n.className=cls;n.innerHTML=`<span>${lvl.icon}</span>`;n.title=lvl.name;n.setAttribute('aria-label',lvl.name);
+      if(!cls.includes('locked'))n.onclick=()=>openLevel(i);
+      c.appendChild(n);
+    });
+    lucide.createIcons();
+  }
+
+  let currentLevelIdx=0,currentTab='materi',quizAnswered=[];
+
+  function openLevel(idx){
+    currentLevelIdx=idx;currentTab='materi';quizAnswered=[];
+    showScreen('screen-level');
+    document.getElementById('level-title').textContent=LEVELS[idx].name;
+    document.getElementById('level-xp').textContent=state.totalXp+' XP';
+    renderTabs();renderTabContent();
+  }
+
+  function renderTabs(){
+    const tabs=document.getElementById('level-tabs');
+    const names=['Materi','Simulasi','Quiz','Kesimpulan'];
+    const keys=['materi','simulasi','quiz','kesimpulan'];
+    tabs.innerHTML='';
+    keys.forEach((k,i)=>{const b=document.createElement('button');b.className='tab-btn'+(currentTab===k?' active':'');b.textContent=names[i];b.onclick=()=>{currentTab=k;renderTabs();renderTabContent();};tabs.appendChild(b);});
+  }
+
+  function renderTabContent(){
+    const content=document.getElementById('level-content');
+    const data=LEVEL_DATA[currentLevelIdx];
+    content.innerHTML='';content.className='flex-1 overflow-y-auto px-4 md:px-6 pb-6 fade-in';
+    if(currentTab==='materi'){content.innerHTML=`<div class="glass rounded-xl p-5 mt-2 max-w-3xl mx-auto">${data.materi}</div>`;}
+    else if(currentTab==='simulasi'){renderSimulation(content,data.simulasi);}
+    else if(currentTab==='quiz'){renderQuiz(content,data.quiz);}
+    else if(currentTab==='kesimpulan'){
+      const stars=state.stars[currentLevelIdx];
+      content.innerHTML=`<div class="glass rounded-xl p-6 mt-2 max-w-3xl mx-auto text-center"><div class="text-3xl mb-3">${'⭐'.repeat(stars)}${'☆'.repeat(3-stars)}</div><p class="text-gray-300 leading-relaxed">${data.kesimpulan}</p><p class="text-cyan-400 mt-4 font-bold">Skor: ${state.scores[currentLevelIdx]}%</p>${currentLevelIdx<7?`<button class="btn-primary mt-4" onclick="nextLevel()">Level Berikutnya →</button>`:state.completed?`<button class="btn-secondary mt-4" onclick="showCertificate()">Lihat Sertifikat 🎓</button>`:''}</div>`;
+    }
+  }
+
+  function renderSimulation(container,type){
+    if(type==='glb')renderGLB(container);
+    else if(type==='glbb')renderGLBB(container);
+    else if(type==='parabola')renderParabola(container);
+    else if(type==='momentum')renderMomentum(container);
+    else if(type==='energi')renderEnergi(container);
+    else if(type==='gelombang')renderGelombang(container);
+    else if(type==='listrik')renderListrik(container);
+    else if(type==='boss')renderBoss(container);
+  }
+
+  function setupCanvas(canvas){
+    const rect=canvas.getBoundingClientRect();
+    const dpr=window.devicePixelRatio||1;
+    canvas.width=rect.width*dpr;canvas.height=rect.height*dpr;
+    const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+    return{ctx,w:rect.width,h:rect.height};
+  }
+
+  function renderGLB(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2 max-w-3xl mx-auto"><canvas id="sim-glb" class="sim-canvas" style="height:200px;"></canvas><div class="flex flex-col md:flex-row gap-3 mt-3 items-start slider-container sim-controls"><div class="flex-1 sim-panel"><label class="text-xs text-gray-400">Kecepatan: <span id="glb-v-val">20</span> m/s</label><input type="range" min="5" max="100" value="20" id="glb-v"></div><div class="flex gap-2"><button class="btn-primary text-sm" id="glb-start">▶ Jalankan</button><button class="btn-secondary text-sm" id="glb-reset">↺ Reset</button></div></div><div class="mt-3 p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs text-cyan-300 space-y-1" id="glb-data"><p>t = 0.00 s | s = 0.00 m | v = 20.0 m/s (konstan)</p></div></div>`;
+    setTimeout(()=>{
+      const canvas=document.getElementById('sim-glb');if(!canvas)return;
+      const{ctx,w,h}=setupCanvas(canvas);
+      const vSlider=document.getElementById('glb-v'),vVal=document.getElementById('glb-v-val'),dataEl=document.getElementById('glb-data');
+      let animId=null,t=0,posX=0,running=false;
+      const groundY=h-40;
+      vSlider.oninput=()=>{vVal.textContent=vSlider.value;};
+      function draw(){
+        ctx.clearRect(0,0,w,h);const v=parseFloat(vSlider.value);
+        ctx.strokeStyle='rgba(0,229,255,0.3)';ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(30,groundY);ctx.lineTo(w-20,groundY);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle='#556';ctx.font='9px Fira Sans';
+        for(let i=0;i<=5;i++){const x=30+i*(w-50)/5;ctx.fillText((i*v*2).toFixed(0)+'m',x-10,groundY+15);}
+        const displayX=30+((posX%(w-50))/(w-50))*(w-50);
+        ctx.fillStyle='#00e5ff';ctx.shadowColor='#00e5ff';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(displayX,groundY-15,12,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        ctx.strokeStyle='#ff6b35';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(displayX+15,groundY-15);ctx.lineTo(displayX+15+v*0.5,groundY-15);ctx.stroke();
+        ctx.fillStyle='#ff6b35';ctx.beginPath();ctx.moveTo(displayX+15+v*0.5+8,groundY-15);ctx.lineTo(displayX+15+v*0.5,groundY-20);ctx.lineTo(displayX+15+v*0.5,groundY-10);ctx.fill();
+        const dist=v*t;
+        dataEl.innerHTML=`<p>t = ${t.toFixed(2)} s | s = v×t = ${v.toFixed(1)} × ${t.toFixed(2)} = <strong>${dist.toFixed(2)} m</strong></p><p>v = ${v.toFixed(1)} m/s (konstan, a = 0)</p>`;
+      }
+      function step(){const v=parseFloat(vSlider.value);t+=0.016;posX+=v*0.016*3;draw();if(running)animId=requestAnimationFrame(step);}
+      document.getElementById('glb-start').onclick=()=>{if(running){running=false;cancelAnimationFrame(animId);document.getElementById('glb-start').textContent='▶ Jalankan';}else{running=true;document.getElementById('glb-start').textContent='⏸ Pause';step();}};
+      document.getElementById('glb-reset').onclick=()=>{running=false;cancelAnimationFrame(animId);t=0;posX=0;document.getElementById('glb-start').textContent='▶ Jalankan';draw();};
+      draw();
+    },50);
+  }
+
+  function renderGLBB(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2 max-w-3xl mx-auto"><div class="flex flex-col md:flex-row gap-4 sim-controls"><div class="flex-1 sim-panel"><canvas id="sim-glbb" class="sim-canvas" style="height:250px;"></canvas></div><div class="flex-1 sim-panel"><canvas id="sim-glbb-vt" class="sim-canvas" style="height:250px;"></canvas></div></div><div class="flex flex-col md:flex-row gap-3 mt-3 items-start slider-container sim-controls"><div class="flex-1 sim-panel"><label class="text-xs text-gray-400">v₀: <span id="glbb-v0-val">0</span> m/s</label><input type="range" min="0" max="30" value="0" id="glbb-v0"></div><div class="flex-1 sim-panel"><label class="text-xs text-gray-400">Percepatan: <span id="glbb-a-val">9.8</span> m/s²</label><input type="range" min="1" max="20" value="9.8" step="0.1" id="glbb-a"></div><div class="flex gap-2"><button class="btn-primary text-sm" id="glbb-start">▶ Jatuhkan</button><button class="btn-secondary text-sm" id="glbb-reset">↺ Reset</button></div></div><div class="mt-3 p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs text-cyan-300 space-y-1" id="glbb-data"></div></div>`;
+    setTimeout(()=>{
+      const canvas=document.getElementById('sim-glbb'),vtCanvas=document.getElementById('sim-glbb-vt');if(!canvas||!vtCanvas)return;
+      const{ctx,w,h}=setupCanvas(canvas);const{ctx:vtCtx,w:vtW,h:vtH}=setupCanvas(vtCanvas);
+      const v0Sl=document.getElementById('glbb-v0'),aSl=document.getElementById('glbb-a');
+      const v0Val=document.getElementById('glbb-v0-val'),aVal=document.getElementById('glbb-a-val');
+      const dataEl=document.getElementById('glbb-data');
+      let animId,t=0,running=false;const maxH=100;
+      v0Sl.oninput=()=>{v0Val.textContent=v0Sl.value;};
+      aSl.oninput=()=>{aVal.textContent=parseFloat(aSl.value).toFixed(1);};
+      function draw(){
+        ctx.clearRect(0,0,w,h);vtCtx.clearRect(0,0,vtW,vtH);
+        const v0=parseFloat(v0Sl.value),a=parseFloat(aSl.value);
+        const s=v0*t+0.5*a*t*t,v=v0+a*t,maxT=Math.sqrt(2*maxH/a)*1.2;
+        const scale=(h-60)/maxH,posY=Math.min(s*scale,h-50);
+        ctx.strokeStyle='rgba(0,229,255,0.2)';ctx.lineWidth=1;ctx.strokeRect(w/2-30,10,60,h-40);
+        ctx.fillStyle='#00e5ff';ctx.shadowColor='#00e5ff';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(w/2,20+posY,10,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        ctx.fillStyle='#888';ctx.font='10px Fira Sans';ctx.fillText('0 m',w/2+35,25);ctx.fillText(`${maxH} m`,w/2+35,h-35);
+        ctx.fillStyle='#ff6b35';ctx.font='11px Fira Sans';ctx.fillText(`s=${s.toFixed(1)} m`,w/2-50,20+posY);
+        vtCtx.strokeStyle='rgba(0,229,255,0.3)';vtCtx.lineWidth=0.5;
+        vtCtx.beginPath();vtCtx.moveTo(40,vtH-30);vtCtx.lineTo(vtW-10,vtH-30);vtCtx.stroke();
+        vtCtx.beginPath();vtCtx.moveTo(40,10);vtCtx.lineTo(40,vtH-30);vtCtx.stroke();
+        vtCtx.fillStyle='#888';vtCtx.font='9px Fira Sans';vtCtx.fillText('t(s)',vtW-25,vtH-15);vtCtx.fillText('v(m/s)',5,15);
+        const maxV=v0+a*maxT;
+        vtCtx.strokeStyle='#00e5ff';vtCtx.lineWidth=2;vtCtx.beginPath();
+        for(let i=0;i<=200;i++){const ti=i*maxT/200;const vi=v0+a*ti;const px=40+(vtW-50)*ti/maxT;const py=(vtH-30)-(vtH-50)*vi/maxV;i===0?vtCtx.moveTo(px,py):vtCtx.lineTo(px,py);}
+        vtCtx.stroke();
+        if(t<=maxT){const px=40+(vtW-50)*t/maxT;const py=(vtH-30)-(vtH-50)*v/maxV;vtCtx.fillStyle='#ff6b35';vtCtx.beginPath();vtCtx.arc(px,py,5,0,Math.PI*2);vtCtx.fill();}
+        dataEl.innerHTML=`<p>v = v₀ + at = ${v0.toFixed(1)} + ${a.toFixed(1)}×${t.toFixed(2)} = <strong>${v.toFixed(2)} m/s</strong></p><p>s = v₀t + ½at² = ${v0.toFixed(1)}×${t.toFixed(2)} + ½×${a.toFixed(1)}×${t.toFixed(2)}² = <strong>${s.toFixed(2)} m</strong></p>`;
+      }
+      function step(){t+=0.016;const a=parseFloat(aSl.value);const s=parseFloat(v0Sl.value)*t+0.5*a*t*t;if(s>=maxH){running=false;document.getElementById('glbb-start').textContent='▶ Jatuhkan';}draw();if(running)animId=requestAnimationFrame(step);}
+      document.getElementById('glbb-start').onclick=()=>{if(running){running=false;cancelAnimationFrame(animId);document.getElementById('glbb-start').textContent='▶ Jatuhkan';}else{running=true;document.getElementById('glbb-start').textContent='⏸ Pause';step();}};
+      document.getElementById('glbb-reset').onclick=()=>{running=false;cancelAnimationFrame(animId);t=0;document.getElementById('glbb-start').textContent='▶ Jatuhkan';draw();};
+      draw();
+    },50);
+  }
+
+  function renderParabola(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2"><div class="flex flex-col lg:flex-row gap-4 sim-controls"><div class="flex-1 sim-panel"><canvas id="sim-parabola" class="sim-canvas" style="height:300px;"></canvas></div><div class="w-full lg:w-64 space-y-3 slider-container sim-panel"><div><label class="text-xs text-gray-400">Sudut θ: <span id="p-angle-val">45</span>°</label><input type="range" min="5" max="85" value="45" id="p-angle"></div><div><label class="text-xs text-gray-400">v₀: <span id="p-vel-val">50</span> m/s</label><input type="range" min="10" max="150" value="50" id="p-vel"></div><div><label class="text-xs text-gray-400">g: <span id="p-grav-val">9.81</span> m/s²</label><input type="range" min="1.62" max="24.8" value="9.81" step="0.01" id="p-grav"></div><div><label class="text-xs text-gray-400">h₀: <span id="p-h0-val">0</span> m</label><input type="range" min="0" max="100" value="0" id="p-h0"></div><div class="text-[10px] text-gray-500">Preset: <button class="text-cyan-400 underline" onclick="setGrav(9.81)">Bumi</button> | <button class="text-cyan-400 underline" onclick="setGrav(1.62)">Bulan</button> | <button class="text-cyan-400 underline" onclick="setGrav(3.72)">Mars</button></div><div class="p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs space-y-1" id="p-stats"></div></div></div></div>`;
+    setTimeout(initParabolaSim,50);
+  }
+
+  function setGrav(val){const sl=document.getElementById('p-grav');if(sl){sl.value=val;document.getElementById('p-grav-val').textContent=val.toFixed(2);sl.dispatchEvent(new Event('input'));}}
+
+  function initParabolaSim(){
+    const canvas=document.getElementById('sim-parabola');if(!canvas)return;
+    const{ctx,w,h}=setupCanvas(canvas);
+    const sls={angle:document.getElementById('p-angle'),vel:document.getElementById('p-vel'),grav:document.getElementById('p-grav'),h0:document.getElementById('p-h0')};
+    const vals={angle:document.getElementById('p-angle-val'),vel:document.getElementById('p-vel-val'),grav:document.getElementById('p-grav-val'),h0:document.getElementById('p-h0-val')};
+    const stats=document.getElementById('p-stats');
+    function update(){
+      const θ=parseFloat(sls.angle.value)*Math.PI/180,v0=parseFloat(sls.vel.value),g=parseFloat(sls.grav.value),h0=parseFloat(sls.h0.value);
+      vals.angle.textContent=sls.angle.value;vals.vel.textContent=sls.vel.value;vals.grav.textContent=parseFloat(sls.grav.value).toFixed(2);vals.h0.textContent=sls.h0.value;
+      const vx=v0*Math.cos(θ),vy=v0*Math.sin(θ);
+      const tFlight=(vy+Math.sqrt(vy*vy+2*g*h0))/g;
+      const range=vx*tFlight,hMax=h0+vy*vy/(2*g),tHmax=vy/g;
+      stats.innerHTML=`<p class="text-cyan-300">H_max = ${hMax.toFixed(2)} m</p><p class="text-cyan-300">Jangkauan = ${range.toFixed(2)} m</p><p class="text-cyan-300">t_total = ${tFlight.toFixed(3)} s</p><p class="text-cyan-300">vx = ${vx.toFixed(2)} m/s</p><p class="text-cyan-300">vy₀ = ${vy.toFixed(2)} m/s</p>`;
+      ctx.clearRect(0,0,w,h);
+      const padL=50,padR=20,padB=40,padT=20,plotW=w-padL-padR,plotH=h-padT-padB;
+      const scale=Math.min(plotW/Math.max(range,1),plotH/Math.max(hMax*1.1,1));
+      const oX=padL,oY=h-padB;
+      ctx.strokeStyle='rgba(0,229,255,0.4)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(oX,oY);ctx.lineTo(w-padR,oY);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(oX,oY);ctx.lineTo(oX,padT);ctx.stroke();
+      ctx.fillStyle='#556';ctx.font='9px Fira Sans';ctx.fillText('0',oX-12,oY+12);ctx.fillText(`${range.toFixed(0)} m`,oX+range*scale-15,oY+15);ctx.fillText(`${hMax.toFixed(0)} m`,oX-45,oY-hMax*scale+4);
+      ctx.beginPath();ctx.strokeStyle='#00e5ff';ctx.lineWidth=2;ctx.shadowColor='#00e5ff';ctx.shadowBlur=4;
+      const dt=tFlight/300;
+      for(let i=0;i<=300;i++){const ti=i*dt;const x=vx*ti;const y=h0+vy*ti-0.5*g*ti*ti;const px=oX+x*scale;const py=oY-y*scale;if(py>oY)break;i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);}
+      ctx.stroke();ctx.shadowBlur=0;
+      const peakX=oX+vx*tHmax*scale,peakY=oY-hMax*scale;
+      ctx.fillStyle='#ffd700';ctx.beginPath();ctx.arc(peakX,peakY,4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ff6b35';ctx.beginPath();ctx.arc(oX+range*scale,oY,5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='rgba(255,107,53,0.5)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(oX,oY,30,0,-parseFloat(sls.angle.value)*Math.PI/180,true);ctx.stroke();
+    }
+    Object.values(sls).forEach(s=>s.addEventListener('input',update));update();
+  }
+
+  function renderMomentum(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2 max-w-3xl mx-auto"><canvas id="sim-momentum" class="sim-canvas" style="height:200px;"></canvas><div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3 slider-container"><div><label class="text-xs text-gray-400">m₁: <span id="mom-m1-val">2</span> kg</label><input type="range" min="0.5" max="10" value="2" step="0.5" id="mom-m1"></div><div><label class="text-xs text-gray-400">m₂: <span id="mom-m2-val">2</span> kg</label><input type="range" min="0.5" max="10" value="2" step="0.5" id="mom-m2"></div><div><label class="text-xs text-gray-400">v₁: <span id="mom-v1-val">5</span> m/s</label><input type="range" min="1" max="20" value="5" id="mom-v1"></div><div><label class="text-xs text-gray-400">v₂: <span id="mom-v2-val">0</span> m/s</label><input type="range" min="-10" max="10" value="0" id="mom-v2"></div><div><label class="text-xs text-gray-400">Restitusi (e): <span id="mom-e-val">1.0</span></label><input type="range" min="0" max="1" value="1" step="0.1" id="mom-e"></div></div><div class="flex gap-2 mt-3"><button class="btn-primary text-sm" id="mom-go">▶ Tumbukan</button><button class="btn-secondary text-sm" id="mom-reset">↺ Reset</button></div><div class="mt-3 p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs text-cyan-300 space-y-1" id="mom-data"></div></div>`;
+    setTimeout(()=>{
+      const canvas=document.getElementById('sim-momentum');if(!canvas)return;
+      const{ctx,w,h}=setupCanvas(canvas);
+      const els={m1:document.getElementById('mom-m1'),m2:document.getElementById('mom-m2'),v1:document.getElementById('mom-v1'),v2:document.getElementById('mom-v2'),e:document.getElementById('mom-e')};
+      const dataEl=document.getElementById('mom-data');
+      let pos1,pos2,vel1,vel2,animId,running=false;
+      function reset(){running=false;cancelAnimationFrame(animId);pos1=w*0.25;pos2=w*0.65;vel1=0;vel2=0;draw();updateLabels();calcResults();}
+      function updateLabels(){document.getElementById('mom-m1-val').textContent=els.m1.value;document.getElementById('mom-m2-val').textContent=els.m2.value;document.getElementById('mom-v1-val').textContent=els.v1.value;document.getElementById('mom-v2-val').textContent=els.v2.value;document.getElementById('mom-e-val').textContent=parseFloat(els.e.value).toFixed(1);}
+      function calcResults(){
+        const m1=parseFloat(els.m1.value),m2=parseFloat(els.m2.value),u1=parseFloat(els.v1.value),u2=parseFloat(els.v2.value),e=parseFloat(els.e.value);
+        const v1f=((m1-e*m2)*u1+(1+e)*m2*u2)/(m1+m2),v2f=((m2-e*m1)*u2+(1+e)*m1*u1)/(m1+m2);
+        const pBefore=m1*u1+m2*u2,pAfter=m1*v1f+m2*v2f;
+        const ekBefore=0.5*m1*u1*u1+0.5*m2*u2*u2,ekAfter=0.5*m1*v1f*v1f+0.5*m2*v2f*v2f;
+        dataEl.innerHTML=`<p><strong>Sebelum:</strong> p₁=${(m1*u1).toFixed(2)}, p₂=${(m2*u2).toFixed(2)}, Σp=${pBefore.toFixed(2)} kg·m/s, Ek=${ekBefore.toFixed(2)} J</p><p><strong>Sesudah:</strong> v₁'=${v1f.toFixed(2)} m/s, v₂'=${v2f.toFixed(2)} m/s</p><p>Σp=${pAfter.toFixed(2)} kg·m/s (kekal ✓), Ek=${ekAfter.toFixed(2)} J ${e===1?'(kekal ✓)':'(tidak kekal)'}</p>`;
+        return{v1f,v2f};
+      }
+      function draw(){
+        ctx.clearRect(0,0,w,h);const m1=parseFloat(els.m1.value),m2=parseFloat(els.m2.value);
+        const r1=10+m1*2,r2=10+m2*2;
+        ctx.strokeStyle='rgba(0,229,255,0.2)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(20,h-30);ctx.lineTo(w-20,h-30);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle='#00e5ff';ctx.shadowColor='#00e5ff';ctx.shadowBlur=8;ctx.beginPath();ctx.arc(pos1,h-30-r1,r1,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        ctx.fillStyle='#000';ctx.font='bold 10px Fira Sans';ctx.textAlign='center';ctx.fillText(`${m1}kg`,pos1,h-30-r1+4);
+        ctx.fillStyle='#ff6b35';ctx.shadowColor='#ff6b35';ctx.shadowBlur=8;ctx.beginPath();ctx.arc(pos2,h-30-r2,r2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        ctx.fillStyle='#fff';ctx.fillText(`${m2}kg`,pos2,h-30-r2+4);ctx.textAlign='left';
+      }
+      Object.values(els).forEach(s=>s.addEventListener('input',()=>{updateLabels();calcResults();}));
+      document.getElementById('mom-go').onclick=()=>{
+        if(running)return;const{v1f,v2f}=calcResults();running=true;
+        vel1=parseFloat(els.v1.value);vel2=parseFloat(els.v2.value);let collided=false;
+        function step(){
+          const m1=parseFloat(els.m1.value),m2=parseFloat(els.m2.value),r1=10+m1*2,r2=10+m2*2;
+          pos1+=vel1*1.5;pos2+=vel2*1.5;
+          if(!collided&&pos1+r1>=pos2-r2){collided=true;vel1=v1f;vel2=v2f;}
+          draw();if(pos1>-50&&pos1<w+50&&pos2>-50&&pos2<w+50)animId=requestAnimationFrame(step);else running=false;
+        }step();
+      };
+      document.getElementById('mom-reset').onclick=reset;reset();
+    },50);
+  }
+
+  function renderEnergi(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2 max-w-3xl mx-auto"><canvas id="sim-energi" class="sim-canvas" style="height:280px;"></canvas><div class="flex flex-col md:flex-row gap-3 mt-3 slider-container sim-controls"><div class="flex-1 sim-panel"><label class="text-xs text-gray-400">Ketinggian awal: <span id="en-h-val">50</span> m</label><input type="range" min="10" max="100" value="50" id="en-h"></div><div class="flex-1 sim-panel"><label class="text-xs text-gray-400">Massa: <span id="en-m-val">2</span> kg</label><input type="range" min="1" max="10" value="2" id="en-m"></div><div class="flex gap-2"><button class="btn-primary text-sm" id="en-go">▶ Lepas</button><button class="btn-secondary text-sm" id="en-reset">↺</button></div></div><div class="mt-3 p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs text-cyan-300" id="en-data"></div></div>`;
+    setTimeout(()=>{
+      const canvas=document.getElementById('sim-energi');if(!canvas)return;
+      const{ctx,w,h}=setupCanvas(canvas);
+      const hSl=document.getElementById('en-h'),mSl=document.getElementById('en-m'),dataEl=document.getElementById('en-data');
+      let animId,t=0,running=false;
+      function trackY(x){const H=parseFloat(hSl.value);return H*0.5*(1+Math.cos(x*Math.PI*2.5/w))*Math.exp(-x*0.8/w);}
+      function draw(){
+        ctx.clearRect(0,0,w,h);const H=parseFloat(hSl.value),m=parseFloat(mSl.value);
+        document.getElementById('en-h-val').textContent=hSl.value;document.getElementById('en-m-val').textContent=mSl.value;
+        const scaleY=(h-60)/H,baseY=h-30;
+        ctx.beginPath();ctx.strokeStyle='rgba(0,229,255,0.5)';ctx.lineWidth=2;
+        for(let x=0;x<w;x++){const y=baseY-trackY(x)*scaleY;x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}ctx.stroke();
+        const posX=Math.min(t*80,w-20),posH=trackY(posX),ballY=baseY-posH*scaleY;
+        const v=Math.sqrt(Math.max(0,2*G_EARTH*(H-posH))),Ek=0.5*m*v*v,Ep=m*G_EARTH*posH,Em=m*G_EARTH*H;
+        ctx.fillStyle='#00e5ff';ctx.shadowColor='#00e5ff';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(posX,ballY-8,8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        const barX=w-80,barW=20,barH=h-60;
+        ctx.fillStyle='rgba(0,229,255,0.1)';ctx.fillRect(barX,20,barW,barH);ctx.fillRect(barX+30,20,barW,barH);
+        const ekH=barH*(Ek/Em),epH=barH*(Ep/Em);
+        ctx.fillStyle='#ff6b35';ctx.fillRect(barX,20+barH-ekH,barW,ekH);
+        ctx.fillStyle='#22c55e';ctx.fillRect(barX+30,20+barH-epH,barW,epH);
+        ctx.fillStyle='#aaa';ctx.font='8px Fira Sans';ctx.fillText('Ek',barX+4,h-15);ctx.fillText('Ep',barX+34,h-15);
+        dataEl.innerHTML=`<p>h = ${posH.toFixed(1)} m | v = ${v.toFixed(2)} m/s | Ek = ${Ek.toFixed(1)} J | Ep = ${Ep.toFixed(1)} J | Em = ${Em.toFixed(1)} J</p>`;
+      }
+      function step(){t+=0.016;if(t*80>=w-20){running=false;return;}draw();if(running)animId=requestAnimationFrame(step);}
+      document.getElementById('en-go').onclick=()=>{if(running)return;running=true;step();};
+      document.getElementById('en-reset').onclick=()=>{running=false;cancelAnimationFrame(animId);t=0;draw();};
+      hSl.oninput=()=>{t=0;draw();};mSl.oninput=()=>{t=0;draw();};draw();
+    },50);
+  }
+
+  function renderGelombang(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2 max-w-3xl mx-auto"><canvas id="sim-wave" class="sim-canvas" style="height:220px;"></canvas><div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 slider-container"><div><label class="text-xs text-gray-400">Frekuensi: <span id="wv-f-val">2</span> Hz</label><input type="range" min="0.5" max="10" value="2" step="0.5" id="wv-f"></div><div><label class="text-xs text-gray-400">Amplitudo: <span id="wv-a-val">40</span> px</label><input type="range" min="10" max="80" value="40" id="wv-a"></div><div><label class="text-xs text-gray-400">λ: <span id="wv-l-val">150</span> px</label><input type="range" min="50" max="400" value="150" id="wv-l"></div></div><div class="mt-3 p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs text-cyan-300" id="wv-data"></div></div>`;
+    setTimeout(()=>{
+      const canvas=document.getElementById('sim-wave');if(!canvas)return;
+      const{ctx,w,h}=setupCanvas(canvas);
+      const fSl=document.getElementById('wv-f'),aSl=document.getElementById('wv-a'),lSl=document.getElementById('wv-l');
+      const dataEl=document.getElementById('wv-data');let t=0;
+      function draw(){
+        ctx.clearRect(0,0,w,h);
+        const f=parseFloat(fSl.value),A=parseFloat(aSl.value),lambda=parseFloat(lSl.value);
+        document.getElementById('wv-f-val').textContent=f;document.getElementById('wv-a-val').textContent=A;document.getElementById('wv-l-val').textContent=lambda;
+        const v=lambda*f,omega=2*Math.PI*f,k=2*Math.PI/lambda;
+        ctx.strokeStyle='rgba(0,229,255,0.15)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();ctx.setLineDash([]);
+        ctx.beginPath();ctx.strokeStyle='#00e5ff';ctx.lineWidth=2.5;ctx.shadowColor='#00e5ff';ctx.shadowBlur=4;
+        for(let x=0;x<w;x++){const y=h/2-A*Math.sin(omega*t-k*x);x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+        ctx.stroke();ctx.shadowBlur=0;
+        ctx.strokeStyle='rgba(255,107,53,0.4)';ctx.setLineDash([2,2]);
+        ctx.beginPath();ctx.moveTo(0,h/2-A);ctx.lineTo(w,h/2-A);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(0,h/2+A);ctx.lineTo(w,h/2+A);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle='#ff6b35';ctx.font='9px Fira Sans';ctx.fillText('+A',5,h/2-A-5);ctx.fillText('-A',5,h/2+A+12);
+        ctx.strokeStyle='#ffd700';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(40,h/2+A+25);ctx.lineTo(40+lambda,h/2+A+25);ctx.stroke();
+        ctx.fillStyle='#ffd700';ctx.font='10px Fira Sans';ctx.fillText('λ',40+lambda/2-5,h/2+A+40);
+        dataEl.innerHTML=`<p>v = λf = ${lambda}×${f} = <strong>${v.toFixed(0)} unit/s</strong> | T = ${(1/f).toFixed(3)} s | ω = ${omega.toFixed(2)} rad/s | k = ${k.toFixed(4)} rad/unit</p>`;
+        t+=0.016;requestAnimationFrame(draw);
+      }draw();
+    },50);
+  }
+
+  function renderListrik(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2 max-w-3xl mx-auto"><canvas id="sim-listrik" class="sim-canvas" style="height:200px;"></canvas><div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 slider-container"><div><label class="text-xs text-gray-400">V (EMF): <span id="el-v-val">12</span> V</label><input type="range" min="1" max="50" value="12" id="el-v"></div><div><label class="text-xs text-gray-400">R₁: <span id="el-r1-val">4</span> Ω</label><input type="range" min="1" max="100" value="4" id="el-r1"></div><div><label class="text-xs text-gray-400">R₂: <span id="el-r2-val">6</span> Ω</label><input type="range" min="1" max="100" value="6" id="el-r2"></div></div><div class="flex gap-4 mt-2"><label class="text-xs text-gray-400"><input type="radio" name="circuit" value="seri" checked> Seri</label><label class="text-xs text-gray-400"><input type="radio" name="circuit" value="paralel"> Paralel</label></div><div class="mt-3 p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs text-cyan-300 space-y-1" id="el-data"></div></div>`;
+    setTimeout(()=>{
+      const canvas=document.getElementById('sim-listrik');if(!canvas)return;
+      const{ctx,w,h}=setupCanvas(canvas);
+      const vSl=document.getElementById('el-v'),r1Sl=document.getElementById('el-r1'),r2Sl=document.getElementById('el-r2');
+      const dataEl=document.getElementById('el-data');
+      function calc(){
+        const V=parseFloat(vSl.value),R1=parseFloat(r1Sl.value),R2=parseFloat(r2Sl.value);
+        document.getElementById('el-v-val').textContent=V;document.getElementById('el-r1-val').textContent=R1;document.getElementById('el-r2-val').textContent=R2;
+        const type=document.querySelector('input[name="circuit"]:checked').value;
+        let Rt,I;if(type==='seri'){Rt=R1+R2;I=V/Rt;}else{Rt=1/(1/R1+1/R2);I=V/Rt;}
+        const P=V*I;
+        dataEl.innerHTML=`<p><strong>${type==='seri'?'SERI':'PARALEL'}:</strong> R_total = ${Rt.toFixed(2)} Ω | I = ${I.toFixed(3)} A | P = ${P.toFixed(2)} W</p>`;
+        ctx.clearRect(0,0,w,h);const cx=w/2,cy=h/2;
+        ctx.strokeStyle='#00e5ff';ctx.lineWidth=2;
+        if(type==='seri'){
+          ctx.beginPath();ctx.rect(cx-120,cy-50,240,100);ctx.stroke();
+          ctx.fillStyle='#ff6b35';ctx.fillRect(cx-125,cy-10,10,20);
+          ctx.fillStyle='#fff';ctx.font='bold 10px Fira Sans';ctx.textAlign='center';ctx.fillText(`${V}V`,cx-135,cy+5);
+          ctx.strokeStyle='#ffd700';ctx.strokeRect(cx-40,cy-55,40,10);ctx.fillStyle='#ffd700';ctx.fillText(`R₁=${R1}Ω`,cx-20,cy-62);
+          ctx.strokeRect(cx+20,cy-55,40,10);ctx.fillText(`R₂=${R2}Ω`,cx+40,cy-62);
+          ctx.fillStyle='#22c55e';ctx.fillText(`I=${I.toFixed(2)}A →`,cx,cy+70);
+        }else{
+          ctx.beginPath();ctx.moveTo(cx-100,cy-40);ctx.lineTo(cx+100,cy-40);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(cx-100,cy+40);ctx.lineTo(cx+100,cy+40);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(cx-100,cy-40);ctx.lineTo(cx-100,cy+40);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(cx+100,cy-40);ctx.lineTo(cx+100,cy+40);ctx.stroke();
+          ctx.fillStyle='#ff6b35';ctx.fillRect(cx-105,cy-10,10,20);
+          ctx.fillStyle='#fff';ctx.font='bold 10px Fira Sans';ctx.textAlign='center';ctx.fillText(`${V}V`,cx-120,cy+5);
+          ctx.strokeStyle='#ffd700';ctx.strokeRect(cx-20,cy-45,40,10);ctx.fillStyle='#ffd700';ctx.fillText(`R₁=${R1}Ω`,cx,cy-52);
+          ctx.strokeRect(cx-20,cy+35,40,10);ctx.fillText(`R₂=${R2}Ω`,cx,cy+58);
+          ctx.fillStyle='#22c55e';ctx.fillText(`I=${I.toFixed(2)}A`,cx,cy+80);
+        }
+        ctx.textAlign='left';
+      }
+      [vSl,r1Sl,r2Sl].forEach(s=>s.addEventListener('input',calc));
+      document.querySelectorAll('input[name="circuit"]').forEach(r=>r.addEventListener('change',calc));
+      calc();
+    },50);
+  }
+
+  function renderBoss(container){
+    container.innerHTML=`<div class="glass rounded-xl p-4 mt-2 max-w-3xl mx-auto text-center"><canvas id="sim-boss" class="sim-canvas" style="height:250px;"></canvas><p class="text-gray-400 text-sm mt-2">Satelit LAPAN-A2 mengorbit Bumi pada ketinggian 650 km</p><div class="mt-2 p-3 rounded-lg bg-[rgba(0,229,255,0.05)] text-xs text-cyan-300"><p>v_orbit = √(GM/r) = √(3.986×10¹⁴ / 7.021×10⁶) ≈ 7.533 m/s</p><p>Periode ≈ 97,6 menit</p></div></div>`;
+    setTimeout(()=>{
+      const canvas=document.getElementById('sim-boss');if(!canvas)return;
+      const{ctx,w,h}=setupCanvas(canvas);let angle=0;
+      function draw(){
+        ctx.clearRect(0,0,w,h);const cx=w/2,cy=h/2;
+        ctx.fillStyle='#1a4a8a';ctx.shadowColor='#1a4a8a';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(cx,cy,35,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        ctx.fillStyle='#2a6a2a';ctx.beginPath();ctx.arc(cx-10,cy-5,12,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='rgba(0,229,255,0.2)';ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(cx,cy,80,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+        const sx=cx+80*Math.cos(angle),sy=cy+80*Math.sin(angle);
+        ctx.fillStyle='#ffd700';ctx.shadowColor='#ffd700';ctx.shadowBlur=6;ctx.fillRect(sx-6,sy-3,12,6);
+        ctx.fillStyle='#00e5ff';ctx.fillRect(sx-12,sy-1,5,2);ctx.fillRect(sx+7,sy-1,5,2);ctx.shadowBlur=0;
+        ctx.fillStyle='#888';ctx.font='9px Fira Sans';ctx.textAlign='center';ctx.fillText('Bumi',cx,cy+50);ctx.fillText('LAPAN-A2',sx,sy-10);ctx.textAlign='left';
+        angle+=0.01;requestAnimationFrame(draw);
+      }draw();
+    },50);
+  }
+
+  function renderQuiz(container,questions){
+    let html='<div class="max-w-3xl mx-auto space-y-5 mt-2">';
+    questions.forEach((q,i)=>{
+      html+=`<div class="glass rounded-xl p-5" id="quiz-q-${i}"><p class="text-white font-medium mb-3">${i+1}. ${q.q}</p><div class="space-y-2">`;
+      q.o.forEach((opt,j)=>{html+=`<button class="quiz-option w-full text-left" onclick="answerQuiz(${i},${j})" id="qo-${i}-${j}">${opt}</button>`;});
+      html+=`</div><div id="quiz-fb-${i}" class="mt-2 text-sm"></div></div>`;
+    });
+    html+=`<div id="quiz-result" class="text-center mt-4"></div></div>`;
+    container.innerHTML=html;
+  }
+
+  function answerQuiz(qIdx,oIdx){
+    const data=LEVEL_DATA[currentLevelIdx];const q=data.quiz[qIdx];
+    if(quizAnswered.includes(qIdx))return;quizAnswered.push(qIdx);
+    const correct=q.a===oIdx;
+    document.getElementById(`qo-${qIdx}-${oIdx}`).classList.add(correct?'correct':'wrong');
+    if(!correct)document.getElementById(`qo-${qIdx}-${q.a}`).classList.add('correct');
+    document.getElementById(`quiz-fb-${qIdx}`).innerHTML=correct?'<span class="text-green-400">✓ Benar!</span>':'<span class="text-red-400">✗ Salah. Jawaban benar ditandai hijau.</span>';
+    if(quizAnswered.length===data.quiz.length){
+      let score=0;data.quiz.forEach((qq,i)=>{if(!document.querySelector(`#quiz-q-${i} .wrong`))score++;});
+      const pct=Math.round((score/data.quiz.length)*100);
+      const starCount=pct>=90?3:pct>=60?2:pct>0?1:0;
+      const xpGain=pct>=90?100:pct>=60?60:30;
+      state.scores[currentLevelIdx]=pct;state.stars[currentLevelIdx]=starCount;state.totalXp+=xpGain;
+      if(pct>=60&&state.currentLevel===currentLevelIdx+1&&state.currentLevel<9)state.currentLevel++;
+      if(currentLevelIdx===7&&pct>=60)state.completed=true;
+      document.getElementById('quiz-result').innerHTML=`<div class="glass rounded-xl p-4 inline-block"><p class="text-xl text-white font-bold">Skor: ${pct}%</p><p class="text-2xl my-2">${'⭐'.repeat(starCount)}${'☆'.repeat(3-starCount)}</p><p class="text-cyan-400">+${xpGain} XP</p><button class="btn-primary mt-3 text-sm" onclick="currentTab='kesimpulan';renderTabs();renderTabContent();">Lihat Kesimpulan →</button></div>`;
+      document.getElementById('level-xp').textContent=state.totalXp+' XP';
+    }
+  }
+
+  function nextLevel(){if(currentLevelIdx<7)openLevel(currentLevelIdx+1);else showMap();}
+  function showCertificate(){
+    showScreen('screen-cert');
+    document.getElementById('cert-name').textContent=state.playerName;
+    let totalScore=0;state.scores.forEach(s=>totalScore+=s);const avg=Math.round(totalScore/8);
+    document.getElementById('cert-stats').innerHTML=`<div class="glass p-3 rounded-lg"><p class="text-gray-400 text-xs">Total XP</p><p class="text-cyan-400 font-bold text-lg">${state.totalXp}</p></div><div class="glass p-3 rounded-lg"><p class="text-gray-400 text-xs">Rata-rata Skor</p><p class="text-green-400 font-bold text-lg">${avg}%</p></div><div class="glass p-3 rounded-lg"><p class="text-gray-400 text-xs">Level Selesai</p><p class="text-orange-400 font-bold text-lg">8/8</p></div><div class="glass p-3 rounded-lg"><p class="text-gray-400 text-xs">Total Bintang</p><p class="text-yellow-400 font-bold text-lg">${state.stars.reduce((a,b)=>a+b,0)}/24</p></div>`;
+  }
+
+  document.addEventListener('DOMContentLoaded',()=>{lucide.createIcons();});
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a0d0fa0867d73413',t:'MTc4MTY4ODAwOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+  </html>
